@@ -8,7 +8,7 @@ A responsive, dark-mode student productivity web application that turns messy ac
 
 - **HTML5 & Tailwind CSS (via CDN)** — Zero-build, responsive dark-mode interface
 - **Vanilla JavaScript** — Fast offline-first state management in `localStorage`
-- **Google Gemini API (`gemini-2.5-flash`)** — Multimodal document parsing (PDF, PNG/JPG, CSV/TXT) with strict `responseSchema` JSON output & context-aware evening study planning
+- **Google Gemini API (`gemini-3.5-flash-lite`)** — Multimodal document parsing (PDF, PNG/JPG, CSV/TXT) with strict `responseSchema` JSON output & context-aware evening study planning
 - **Supabase (PostgreSQL + JS SDK v2)** — Optional multi-device cloud persistence across `attendance`, `timetable`, `syllabus`, `exams`, and `todos`
 
 ---
@@ -30,7 +30,7 @@ Campus manager/
 ## Core Features
 
 1. **API & Cloud Settings Modal (Top-Right Gear Icon)**
-   - Save your **Google Gemini API Key** (`gemini-2.5-flash` default) and optional **Supabase Project URL + Anon Key** directly into `localStorage`.
+   - Save your **Google Gemini API Key** (`gemini-3.5-flash-lite` default) and optional **Supabase Project URL + Anon Key** directly into `localStorage`.
    - Includes **Load Demo Sample Data** for instant testing and **Clear All Data** (two-step confirmation).
 
 2. **Tab 1: Smart Academic Document Upload & Extraction**

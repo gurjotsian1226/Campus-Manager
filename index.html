@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Manager — AI Academic Copilot</title>
+
+  <!-- Google Fonts (graceful system fallback if offline) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Supabase JS SDK v2 via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #060913;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(99, 102, 241, 0.18), transparent),
+        radial-gradient(ellipse 60% 40% at 100% 0%, rgba(6, 182, 212, 0.08), transparent);
+      min-height: 100vh;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+    .dropzone-active {
+      border-color: #6366f1 !important;
+      background-color: rgba(99, 102, 241, 0.12) !important;
+    }
+    @keyframes pulse-ring {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    }
+    .live-glow {
+      animation: pulse-ring 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-100 font-sans antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Logo & Title -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-500 p-[1px] shadow-lg shadow-indigo-500/20 shrink-0">
+            <div class="w-full h-full rounded-[11px] bg-slate-950 flex items-center justify-center">
+              <svg class="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+              </svg>
+            </div>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">Campus Manager</h1>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">AI Copilot</span>
+            </div>
+            <p id="header-clock" class="text-xs text-slate-400 font-mono truncate">Loading time...</p>
+          </div>
+        </div>
+
+        <!-- Status Badges & Gear Button -->
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <button type="button" onclick="window.App.openSettings()" title="Gemini API Status" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-800 bg-slate-900/80 hover:border-slate-700 transition">
+            <span id="gemini-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="gemini-status-text" class="text-slate-300">Gemini: Key Needed</span>
+          </button>
+
+          <button type="button" onclick="window.App.openSettings()" title="Storage & Cloud Sync Status" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-800 bg-slate-900/80 hover:border-slate-700 transition">
+            <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
+            <span id="sync-status-text" class="text-slate-300">Local Storage</span>
+          </button>
+
+          <button
+            id="btn-quick-demo"
+            type="button"
+            onclick="window.App.loadDemoData()"
+            class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-600/30 transition"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            Load Demo Data
+          </button>
+
+          <button
+            id="btn-open-settings"
+            type="button"
+            onclick="window.App.openSettings()"
+            aria-label="Open API and Cloud Settings"
+            class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 hover:border-indigo-500/50 text-slate-200 transition shadow-sm"
+          >
+            <svg class="w-4 h-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span class="hidden sm:inline text-xs font-semibold">Settings</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Overview KPI Strip -->
+    <section aria-label="Academic Overview" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-4 backdrop-blur-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+          <span>Overall Attendance</span>
+          <span class="text-indigo-400 font-mono">Target ≥ 75%</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between gap-2">
+          <span id="kpi-attendance-pct" class="text-2xl font-bold text-white">--%</span>
+          <span id="kpi-attendance-sub" class="text-xs text-slate-400 font-mono">0 / 0 classes</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-4 backdrop-blur-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+          <span>At-Risk Subjects</span>
+          <span class="text-rose-400">Below 75%</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between gap-2">
+          <span id="kpi-risk-count" class="text-2xl font-bold text-white">0</span>
+          <span id="kpi-risk-sub" class="text-xs text-slate-400">No subjects loaded</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-4 backdrop-blur-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+          <span>Today's Schedule</span>
+          <span id="kpi-today-name" class="text-cyan-400">--</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between gap-2">
+          <span id="kpi-today-classes" class="text-2xl font-bold text-white">0</span>
+          <span id="kpi-last-class" class="text-xs text-slate-400 truncate">No classes</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl border border-slate-800/80 bg-slate-900/70 p-4 backdrop-blur-sm">
+        <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+          <span>Study To-Dos</span>
+          <span class="text-emerald-400">Post-Class</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between gap-2">
+          <span id="kpi-todo-done" class="text-2xl font-bold text-white">0 / 0</span>
+          <span id="kpi-upcoming-exams" class="text-xs text-slate-400">0 upcoming exams</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Primary Tab Navigation -->
+    <nav aria-label="Main Tabs" class="flex overflow-x-auto gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800/90">
+      <button type="button" data-tab="upload" class="tab-btn flex-1 min-w-[155px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition">
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+        </svg>
+        <span>1. Smart Upload</span>
+      </button>
+
+      <button type="button" data-tab="attendance" class="tab-btn flex-1 min-w-[155px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition">
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+        <span>2. Attendance</span>
+      </button>
+
+      <button type="button" data-tab="timetable" class="tab-btn flex-1 min-w-[155px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition">
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>3. Live Timetable</span>
+      </button>
+
+      <button type="button" data-tab="study" class="tab-btn flex-1 min-w-[155px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition">
+        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+        <span>4. Study Plan & To-Dos</span>
+      </button>
+    </nav>
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: SMART ACADEMIC DOCUMENT UPLOAD & EXTRACTION                  -->
+    <!-- =================================================================== -->
+    <section id="panel-upload" class="tab-panel space-y-6">
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              Multimodal Gemini Document Extraction
+              <span id="active-model-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">gemini-3.5-flash-lite</span>
+            </h2>
+            <p class="text-sm text-slate-400 mt-1">
+              Drop screenshots, PDFs, or CSV/TXT files below. Gemini converts them into structured records, or load demo data / add rows manually.
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="window.App.loadDemoData()"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-lg shadow-indigo-600/20 shrink-0"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            Load Demo Sample Data
+          </button>
+        </div>
+
+        <!-- 4 Upload Dropzones -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 1. Attendance Report -->
+          <div
+            data-dropzone="attendance"
+            class="dropzone group relative rounded-2xl border-2 border-dashed border-slate-700/80 bg-slate-950/60 p-5 transition hover:border-indigo-500/60"
+          >
+            <input type="file" id="file-attendance" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt" class="hidden" />
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400 shrink-0">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="font-semibold text-white text-sm">1. Attendance Report</h3>
+                  <p class="text-xs text-slate-400">Extracts subject, code, total & attended classes</p>
+                </div>
+              </div>
+              <span id="badge-count-attendance" class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0 rows</span>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" onclick="document.getElementById('file-attendance').click()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white transition">
+                Upload PDF / Image / CSV
+              </button>
+              <button type="button" onclick="window.App.openEditor('attendance')" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 hover:border-slate-500 text-slate-300 transition">
+                + Add Manual Row
+              </button>
+            </div>
+            <p id="status-upload-attendance" class="mt-3 text-xs text-slate-500">Drag & drop file here or click Upload.</p>
+          </div>
+
+          <!-- 2. Weekly Timetable -->
+          <div
+            data-dropzone="timetable"
+            class="dropzone group relative rounded-2xl border-2 border-dashed border-slate-700/80 bg-slate-950/60 p-5 transition hover:border-cyan-500/60"
+          >
+            <input type="file" id="file-timetable" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt" class="hidden" />
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/25 flex items-center justify-center text-cyan-400 shrink-0">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="font-semibold text-white text-sm">2. Weekly Timetable</h3>
+                  <p class="text-xs text-slate-400">Extracts day, start/end times, subject & room</p>
+                </div>
+              </div>
+              <span id="badge-count-timetable" class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0 slots</span>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" onclick="document.getElementById('file-timetable').click()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white transition">
+                Upload PDF / Image / CSV
+              </button>
+              <button type="button" onclick="window.App.openEditor('timetable')" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 hover:border-slate-500 text-slate-300 transition">
+                + Add Manual Slot
+              </button>
+            </div>
+            <p id="status-upload-timetable" class="mt-3 text-xs text-slate-500">Drag & drop file here or click Upload.</p>
+          </div>
+
+          <!-- 3. Course Syllabus -->
+          <div
+            data-dropzone="syllabus"
+            class="dropzone group relative rounded-2xl border-2 border-dashed border-slate-700/80 bg-slate-950/60 p-5 transition hover:border-violet-500/60"
+          >
+            <input type="file" id="file-syllabus" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt" class="hidden" />
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-violet-400 shrink-0">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="font-semibold text-white text-sm">3. Course Syllabus</h3>
+                  <p class="text-xs text-slate-400">Unit-wise topics; strictly skips excluded/omitted items</p>
+                </div>
+              </div>
+              <span id="badge-count-syllabus" class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0 units</span>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" onclick="document.getElementById('file-syllabus').click()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white transition">
+                Upload PDF / Image / CSV
+              </button>
+              <button type="button" onclick="window.App.openEditor('syllabus')" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 hover:border-slate-500 text-slate-300 transition">
+                + Add Manual Unit
+              </button>
+            </div>
+            <p id="status-upload-syllabus" class="mt-3 text-xs text-slate-500">Drag & drop file here or click Upload.</p>
+          </div>
+
+          <!-- 4. Exam Date Sheet -->
+          <div
+            data-dropzone="exams"
+            class="dropzone group relative rounded-2xl border-2 border-dashed border-slate-700/80 bg-slate-950/60 p-5 transition hover:border-amber-500/60"
+          >
+            <input type="file" id="file-exams" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt" class="hidden" />
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400 shrink-0">
+                  <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="font-semibold text-white text-sm">4. Exam Date Sheet</h3>
+                  <p class="text-xs text-slate-400">Extracts date, time, subject & exam type</p>
+                </div>
+              </div>
+              <span id="badge-count-exams" class="text-xs font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">0 exams</span>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <button type="button" onclick="document.getElementById('file-exams').click()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white transition">
+                Upload PDF / Image / CSV
+              </button>
+              <button type="button" onclick="window.App.openEditor('exams')" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 hover:border-slate-500 text-slate-300 transition">
+                + Add Manual Exam
+              </button>
+            </div>
+            <p id="status-upload-exams" class="mt-3 text-xs text-slate-500">Drag & drop file here or click Upload.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Extracted Data Inspector & Manual Editor -->
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-white">Extracted Data Editor</h3>
+            <p class="text-xs text-slate-400">Review, tweak numbers (e.g., Duty Leave / bonus classes), or add/remove rows.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="data-subtab-bar">
+            <button type="button" data-subtab="attendance" class="subtab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Attendance</button>
+            <button type="button" data-subtab="timetable" class="subtab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Timetable</button>
+            <button type="button" data-subtab="syllabus" class="subtab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Syllabus</button>
+            <button type="button" data-subtab="exams" class="subtab-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Exams</button>
+          </div>
+        </div>
+
+        <div id="extracted-data-table-container" class="overflow-x-auto">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: LIVE ATTENDANCE TRACKER                                      -->
+    <!-- =================================================================== -->
+    <section id="panel-attendance" class="tab-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-white">Live 75% Attendance Tracker</h2>
+          <p class="text-sm text-slate-400">Real-time safe margin & consecutive recovery calculator for every subject.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex p-1 rounded-xl bg-slate-900 border border-slate-800">
+            <button type="button" data-att-filter="all" class="att-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">All</button>
+            <button type="button" data-att-filter="risk" class="att-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Below 75%</button>
+            <button type="button" data-att-filter="safe" class="att-filter-btn px-3 py-1 rounded-lg text-xs font-semibold transition">Safe ≥ 75%</button>
+          </div>
+          <button type="button" onclick="window.App.openEditor('attendance')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+            + Add Subject
+          </button>
+        </div>
+      </div>
+
+      <div id="attendance-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <!-- Dynamically populated -->
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: EVERYDAY TIMETABLE & LIVE CLASS TRACKER                      -->
+    <!-- =================================================================== -->
+    <section id="panel-timetable" class="tab-panel hidden space-y-6">
+      <!-- Live Summary Banner -->
+      <div class="rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900/90 to-indigo-950/40 p-5 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                Live System Clock
+              </span>
+              <span id="timetable-live-clock" class="text-xs font-mono text-slate-300">--:--</span>
+            </div>
+            <h2 id="timetable-selected-heading" class="text-xl font-bold text-white mt-2">Today's Schedule</h2>
+            <p id="timetable-end-summary" class="text-sm text-slate-300 mt-1">Checking schedule...</p>
+          </div>
+
+          <button type="button" onclick="window.App.openEditor('timetable')" class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white transition shrink-0">
+            + Add Class Slot
+          </button>
+        </div>
+
+        <!-- Mon-Sun Day Selector -->
+        <div id="day-selector-bar" class="mt-5 grid grid-cols-7 gap-1.5 sm:gap-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Chronological Class Timeline -->
+      <div id="timetable-list-container" class="space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: POST-CLASS STUDY PLAN & SMART TO-DO LIST                     -->
+    <!-- =================================================================== -->
+    <section id="panel-study" class="tab-panel hidden space-y-6">
+      <!-- AI Study Plan Generator Card -->
+      <div class="rounded-2xl border border-indigo-500/30 bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/50 p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div class="space-y-2 max-w-2xl">
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              AI Post-Class Study Plan Generator
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-violet-500/15 text-violet-300 border border-violet-500/25">Context-Aware</span>
+            </h2>
+            <p class="text-sm text-slate-300">
+              Combines today's last class end time, subjects below 75%, active syllabus topics (omitting excluded topics), and upcoming exam dates into a realistic evening schedule.
+            </p>
+            <div id="study-context-pills" class="flex flex-wrap gap-2 pt-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 shrink-0">
+            <div>
+              <label for="input-sleep-time" class="block text-xs font-medium text-slate-300 mb-1">Target Sleep Time</label>
+              <input id="input-sleep-time" type="time" value="23:30" class="w-full sm:w-36 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div>
+              <label for="input-buffer-mins" class="block text-xs font-medium text-slate-300 mb-1">Commute / Break (mins)</label>
+              <input id="input-buffer-mins" type="number" min="0" max="240" step="5" value="60" class="w-full sm:w-36 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+            <button
+              id="btn-generate-study-plan"
+              type="button"
+              onclick="window.App.generateStudyPlan()"
+              class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white shadow-lg shadow-indigo-600/25 transition"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+              </svg>
+              Generate Post-Class Study Plan
+            </button>
+          </div>
+        </div>
+
+        <div id="ai-plan-banner" class="hidden mt-4 rounded-xl bg-slate-950/70 border border-indigo-500/25 px-4 py-3 text-xs sm:text-sm text-indigo-200"></div>
+      </div>
+
+      <!-- Smart To-Do List + Custom Task Adder -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Add Custom Task Panel -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 h-fit">
+          <h3 class="text-base font-bold text-white mb-3">Add Custom Study Task</h3>
+          <form id="form-add-todo" class="space-y-3">
+            <div>
+              <label for="todo-title" class="block text-xs font-medium text-slate-400 mb-1">Task Title</label>
+              <input id="todo-title" type="text" required placeholder="e.g., Revise Banker's Algorithm" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="todo-timeslot" class="block text-xs font-medium text-slate-400 mb-1">Time Slot</label>
+                <input id="todo-timeslot" type="text" placeholder="07:00 PM - 08:00 PM" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label for="todo-subject" class="block text-xs font-medium text-slate-400 mb-1">Subject</label>
+                <input id="todo-subject" type="text" placeholder="Operating Systems" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+              </div>
+            </div>
+            <div>
+              <label for="todo-priority" class="block text-xs font-medium text-slate-400 mb-1">Priority Tag</label>
+              <select id="todo-priority" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+                <option value="High - Exam Soon">High - Exam Soon</option>
+                <option value="Medium - Low Attendance">Medium - Low Attendance</option>
+                <option value="Revision">Revision</option>
+              </select>
+            </div>
+            <div>
+              <label for="todo-notes" class="block text-xs font-medium text-slate-400 mb-1">Notes (Optional)</label>
+              <input id="todo-notes" type="text" placeholder="Focus on numericals from Unit 3" class="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+              + Add Task to List
+            </button>
+          </form>
+        </div>
+
+        <!-- Interactive To-Do List -->
+        <div class="lg:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-white">Smart To-Do Checklist</h3>
+              <p id="todo-progress-label" class="text-xs text-slate-400 mt-0.5">0 of 0 completed</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex p-1 rounded-xl bg-slate-950 border border-slate-800">
+                <button type="button" data-todo-filter="all" class="todo-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">All</button>
+                <button type="button" data-todo-filter="pending" class="todo-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">Pending</button>
+                <button type="button" data-todo-filter="completed" class="todo-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">Done</button>
+              </div>
+              <button type="button" onclick="window.App.clearCompletedTodos()" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-700 hover:border-rose-500/50 hover:text-rose-300 text-slate-300 transition">
+                Clear Completed
+              </button>
+            </div>
+          </div>
+
+          <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="todo-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
+
+          <div id="todo-list-container" class="space-y-2.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SETTINGS MODAL (API KEYS, SUPABASE SYNC, DEMO DATA & CLEAR)           -->
+  <!-- ===================================================================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full max-w-xl rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+        <div>
+          <h2 class="text-lg font-bold text-white">API & Cloud Sync Settings</h2>
+          <p class="text-xs text-slate-400">Saved locally in your browser's localStorage.</p>
+        </div>
+        <button type="button" onclick="window.App.closeSettings()" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" aria-label="Close Settings">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5 overflow-y-auto">
+        <!-- Gemini Key -->
+        <div class="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-indigo-300">1. Google Gemini AI</h3>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs text-indigo-400 hover:underline">Get Free Key ↗</a>
+          </div>
+          <div>
+            <label for="setting-gemini-key" class="block text-xs font-medium text-slate-400 mb-1">Gemini API Key</label>
+            <div class="flex gap-2">
+              <input id="setting-gemini-key" type="password" autocomplete="off" placeholder="AIzaSy..." class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-indigo-500" />
+              <button type="button" onclick="window.App.toggleKeyVisibility('setting-gemini-key')" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300">Show</button>
+            </div>
+          </div>
+          <div>
+            <label for="setting-gemini-model" class="block text-xs font-medium text-slate-400 mb-1">Gemini Model (default: gemini-3.5-flash-lite)</label>
+            <input id="setting-gemini-model" list="gemini-model-options" type="text" value="gemini-3.5-flash-lite" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-indigo-500" />
+            <datalist id="gemini-model-options">
+              <option value="gemini-3.5-flash-lite"></option>
+              <option value="gemini-3.5-flash"></option>
+              <option value="gemini-2.5-flash"></option>
+            </datalist>
+          </div>
+        </div>
+
+        <!-- Supabase Optional Sync -->
+        <div class="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-cyan-300">2. Supabase Cloud Persistence (Optional)</h3>
+            <span class="text-[11px] text-slate-400">Run schema.sql first</span>
+          </div>
+          <div>
+            <label for="setting-supabase-url" class="block text-xs font-medium text-slate-400 mb-1">Supabase Project URL</label>
+            <input id="setting-supabase-url" type="url" placeholder="https://your-project-id.supabase.co" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label for="setting-supabase-key" class="block text-xs font-medium text-slate-400 mb-1">Supabase Anon Key</label>
+            <div class="flex gap-2">
+              <input id="setting-supabase-key" type="password" autocomplete="off" placeholder="eyJhbGciOiJIUzI1NiIs..." class="flex-1 rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500" />
+              <button type="button" onclick="window.App.toggleKeyVisibility('setting-supabase-key')" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300">Show</button>
+            </div>
+          </div>
+          <div>
+            <label for="setting-workspace-id" class="block text-xs font-medium text-slate-400 mb-1">Sync Profile / Workspace ID</label>
+            <input id="setting-workspace-id" type="text" value="default_student" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="window.App.testAndPullSupabase()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-600/30 transition">
+              Test & Pull from Cloud
+            </button>
+            <button type="button" onclick="window.App.pushAllToSupabase()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+              Push Local Data to Cloud
+            </button>
+          </div>
+          <p id="supabase-modal-status" class="text-xs text-slate-400"></p>
+        </div>
+
+        <!-- Demo & Reset Controls -->
+        <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-semibold text-white">Sample Data & Reset</h3>
+            <p class="text-xs text-slate-400">Test the whole dashboard instantly or wipe local records.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="window.App.loadDemoData(true)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+              Load Demo Sample Data
+            </button>
+            <button id="btn-clear-all-data" type="button" onclick="window.App.clearAllData()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 transition">
+              Clear All Data
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-end gap-3">
+        <button type="button" onclick="window.App.closeSettings()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Cancel</button>
+        <button type="button" onclick="window.App.saveSettingsFromModal()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- UNIVERSAL RECORD EDITOR MODAL (MANUAL EDIT / DUTY LEAVE / ADD ROW)    -->
+  <!-- ===================================================================== -->
+  <div id="editor-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+        <h2 id="editor-modal-title" class="text-base font-bold text-white">Edit Record</h2>
+        <button type="button" onclick="window.App.closeEditor()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="editor-modal-form" class="p-6 space-y-4">
+        <div id="editor-modal-fields" class="space-y-3"></div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="window.App.closeEditor()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition">Save Row</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Application Scripts -->
+  <script src="gemini-service.js"></script>
+  <script src="supabase-sync.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
